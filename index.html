@@ -783,12 +783,29 @@ var MAP=[
   {id:'TPM4',x:1238,y:676,w:104,h:212,c:'tpm'},{id:'TPM6',x:1350,y:676,w:104,h:212,c:'tpm'},{id:'TPM5',x:1462,y:676,w:104,h:212,c:'tpm'},
   {id:'L02',x:1312,y:106,w:262,h:96,c:'mach'},{id:'L01',x:1312,y:210,w:262,h:96,c:'mach'},
   {id:'HB02',x:1312,y:322,w:262,h:96,c:'mach'},{id:'HB01',x:1312,y:426,w:262,h:96,c:'mach'},{id:'S01',x:1312,y:538,w:262,h:96,c:'mach'},
-  {id:'MRB',x:48,y:78,w:140,h:108,c:'log'},{id:'Receiving / Shipping',x:820,y:78,w:420,h:100,c:'log'},
-  {id:'Packaging 1',x:230,y:470,w:150,h:96,c:'log'},{id:'Packaging 2',x:392,y:470,w:150,h:96,c:'log'},{id:'Packaging 3',x:554,y:470,w:150,h:96,c:'log'},
-  {id:'Packaging 4',x:716,y:470,w:150,h:96,c:'log'},{id:'Packaging 5',x:878,y:470,w:150,h:96,c:'log'}
+  {id:'MRB',x:48,y:78,w:140,h:108,c:'log'},{id:'Receiving / Shipping',x:820,y:78,w:420,h:100,c:'log'}
 ];
 /* Stations-tab "Machine/Area" names that sit on a map spot under another name */
-var MAP_ALIAS={'OFT1':'LTF-1','OFT2':'LTF-2','Nail Gun 1':'Packaging 1','Nail Gun 2':'Packaging 2','Nail Gun 3':'Packaging 3','Nail Gun 4':'Packaging 4','Nail Gun 5':'Packaging 5','Forklift 1':'Receiving / Shipping','Forklift 2':'Receiving / Shipping'};
+var MAP_ALIAS={'OFT1':'LTF-1','OFT2':'LTF-2'};
+/* Map spot for a station's Machine/Area. Any "Nail Gun N" or "Packaging N" lands in the packaging row (as Packaging N);
+   any "Forklift" / "Forklift N" lands on Receiving / Shipping. */
+function mapKey(area){
+  area=String(area||'').trim();
+  if(MAP_ALIAS[area]) return MAP_ALIAS[area];
+  var m=/^(nail\s*gun|packaging)\s*(\d+)$/i.exec(area); if(m) return 'Packaging '+(+m[2]);
+  if(/^forklift(\s*\d+)?$/i.test(area)) return 'Receiving / Shipping';
+  return area;
+}
+/* Packaging row under the storage area: one card per Packaging N in use, by number, shrinking to fit the row. */
+var PACK_ZONE={x:230,y:470,w:1020,h:96,gap:12,maxCard:150};
+function packSpots(data){
+  var nums={};
+  data.forEach(function(o){ var k=mapKey(o.st[3]), m=/^Packaging (\d+)$/.exec(k); if(m) nums[+m[1]]=1; });
+  var list=Object.keys(nums).map(Number).sort(function(a,b){return a-b}), n=list.length; if(!n) return [];
+  var z=PACK_ZONE, w=Math.min(z.maxCard, Math.floor((z.w-z.gap*(n-1))/n));
+  return list.map(function(num,i){ return {id:'Packaging '+num, x:z.x+i*(w+z.gap), y:z.y, w:w, h:z.h, c:'log'}; });
+}
+function mapSpots(data){ return MAP.concat(packSpots(data)); }
 var EXTRA_C={'TPM Assembly':'tpm','Shipping/Receiving':'log','Packaging':'log','CNC':'mach','Maintenance':'maint','QC':'qc','Supervisors':'gray'};
 
 function mapFloorSvg(){
@@ -827,7 +844,7 @@ function mapCard(key, color, list, pos){
   list.forEach(function(o){
     var sev=o.sev==='red'?'alarm':(o.sev==='amber'?'warn':(o.sev==='open'?'open':''));
     rows.appendChild(el('div',{cls:'mrow '+sev,title:o.flags.join(', ')},[
-      el('span',{cls:'mrole',text:((MAP_ALIAS[o.st[3]]||o.st[3])!==o.st[3]?o.st[3]+', ':'')+(o.st[4]||'')}),
+      el('span',{cls:'mrole',text:(mapKey(o.st[3])!==o.st[3]?o.st[3]+', ':'')+(o.st[4]||'')}),
       el('span',{cls:'mname',text:o.emp?shortName(o.emp):'Open',title:o.emp||''})
     ]));
   });
@@ -844,20 +861,20 @@ function mapCard(key, color, list, pos){
 /* "Mason Gonzales" -> "Mason G." so names fit the small map cards; full name stays in the tooltip and editor */
 function shortName(n){ var p=String(n).trim().split(/\s+/); return p.length>1 ? p[0]+' '+p[p.length-1].charAt(0)+'.' : p[0]; }
 function groupForMap(data){
-  var ids={}, byKey={}, extras=[], extraMap={};
-  MAP.forEach(function(m){ ids[m.id]=1; byKey[m.id]=[]; });
+  var ids={}, byKey={}, extras=[], extraMap={}, spots=mapSpots(data);
+  spots.forEach(function(m){ ids[m.id]=1; byKey[m.id]=[]; });
   data.forEach(function(o){
-    var k=MAP_ALIAS[o.st[3]]||o.st[3];
+    var k=mapKey(o.st[3]);
     if(ids[k]) byKey[k].push(o);
     else { if(!extraMap[k]){ extraMap[k]={key:k,dept:o.st[2],list:[]}; extras.push(extraMap[k]); } extraMap[k].list.push(o); }
   });
-  return {byKey:byKey, extras:extras};
+  return {byKey:byKey, extras:extras, spots:spots};
 }
 
 function renderMap(data){
   var g=groupForMap(data); S.mapGroups=g;
   var stage=el('div',{cls:'mstage'}); stage.innerHTML=mapFloorSvg();
-  MAP.forEach(function(m){ stage.appendChild(mapCard(m.id, m.c, g.byKey[m.id], m)); });
+  g.spots.forEach(function(m){ stage.appendChild(mapCard(m.id, m.c, g.byKey[m.id], m)); });
   var box=$('luMap'); box.innerHTML='';
   var wrap=el('div',{cls:'mapbox'},[stage]);
   box.appendChild(wrap);
@@ -1141,7 +1158,7 @@ function renderHelp(){
   sec('Floor map');
   tbl([['Grey dashed, can click','The station exists but nobody is assigned yet.'],
        ['Faded, cannot click','That spot on the map is not in the Stations list. Add a station whose Machine/Area matches the map name (for example RM5) to use it.'],
-       ['Other names','OFT1/OFT2 show on LTF-1/LTF-2, Nail Gun 1-5 on Packaging 1-5, Forklift 1-2 on Receiving / Shipping. Stations with no map spot are listed under the map.']]);
+       ['Other names','OFT1/OFT2 show on LTF-1/LTF-2. Any Nail Gun N or Packaging N joins the packaging row under storage, in number order. Any Forklift goes on Receiving / Shipping. Stations with no map spot are listed under the map.']]);
   sec('People');
   tbl([['New employee','Roster & Skills: + Add employee, set skill levels, Save.'],
        ['Resigned','Set Active = N and the Resigned date. Keep the row so history stays.'],
