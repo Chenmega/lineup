@@ -76,7 +76,7 @@ main{padding:18px;max-width:1600px;margin:0 auto}
 .lv-H{background:var(--alarm);color:#fff}.lv-0{background:var(--alarmBg);color:var(--alarm)}.lv-1{background:var(--warnBg);color:var(--warn)}
 .lv-2,.lv-3,.lv-4{background:var(--field);color:var(--ink2)}.lv-T{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink2)}.lv-q{color:var(--muted)}
 .att-P{color:var(--ink2)}.att-L,.att-LD{background:var(--warnBg);color:var(--warn)}
-.att-SV,.att-ECI,.att-NC,.att-OFF{background:var(--alarmBg);color:var(--alarm)}.att-NC{font-weight:800;box-shadow:inset 0 0 0 1px var(--alarm)}.att-none{color:var(--muted);background:transparent}
+.att-V,.att-SE,.att-SV,.att-NC,.att-OFF{background:var(--alarmBg);color:var(--alarm)}.att-NC{font-weight:800;box-shadow:inset 0 0 0 1px var(--alarm)}.att-none{color:var(--muted);background:transparent}
 
 /* ===== line-up board ===== */
 .readout{display:flex;align-items:baseline;gap:28px;flex-wrap:wrap;margin:4px 0 16px;padding-bottom:14px;border-bottom:1px solid var(--line)}
@@ -147,10 +147,10 @@ tr.inactive td{color:var(--muted)}
 .grid th.we,.grid td.we{background:var(--weekend)}
 .grid th.today{background:var(--ink);color:var(--onInk)}.grid th.today .wd{color:var(--onInk);opacity:.7}
 .grid td.today{box-shadow:inset 1px 0 var(--ink2),inset -1px 0 var(--ink2)}
-.grid td.cd{width:40px;min-width:40px;height:30px;font:700 14px var(--cond);cursor:pointer;user-select:none;color:var(--ink2);background:transparent}
+.grid td.cd{width:40px;min-width:40px;white-space:nowrap;height:30px;font:700 14px var(--cond);cursor:pointer;user-select:none;color:var(--ink2);background:transparent}
 .grid td.cd.att-P{color:var(--muted)}
 .grid td.cd.att-L,.grid td.cd.att-LD{color:var(--warn);background:var(--warnBg)}
-.grid td.cd.att-SV,.grid td.cd.att-ECI,.grid td.cd.att-NC,.grid td.cd.att-OFF{color:var(--alarm);background:var(--alarmBg)}
+.grid td.cd.att-V,.grid td.cd.att-SE,.grid td.cd.att-SV,.grid td.cd.att-NC,.grid td.cd.att-OFF{color:var(--alarm);background:var(--alarmBg)}
 .ro .grid td.cd{cursor:default}
 .grid td.cd:hover{outline:1px solid var(--ink2);outline-offset:-2px}
 .grid td.note{position:relative}
@@ -158,7 +158,7 @@ tr.inactive td{color:var(--muted)}
 .grid td.chg{outline:2px solid var(--info);outline-offset:-2px}
 .grid tr.inactive td.nm{text-decoration:line-through}
 .grid td:nth-last-child(-n+2){font:600 15px var(--cond);color:var(--ink2);min-width:52px}
-#picker{position:absolute;z-index:30;background:var(--panel2);border:1px solid var(--line2);border-radius:4px;box-shadow:0 10px 30px var(--shadow);padding:6px;display:grid;grid-template-columns:repeat(4,48px);gap:4px}
+#picker{position:absolute;z-index:30;background:var(--panel2);border:1px solid var(--line2);border-radius:4px;box-shadow:0 10px 30px var(--shadow);padding:6px;display:grid;grid-template-columns:repeat(4,52px);gap:4px}
 #picker button{padding:8px 0;font:700 15px var(--cond)}
 #picker .wide{grid-column:span 2;font:500 13px var(--body)}
 
@@ -389,7 +389,7 @@ html[data-theme="dark"] .mf-soft,html[data-theme="dark"] .mf-belt,html[data-them
       </div>
       <div class="legend" id="atLegend" style="margin-bottom:8px"></div>
       <div class="card scroll" style="max-height:75vh"><table class="grid" id="atTable"></table></div>
-      <div class="muted" style="margin-top:6px">Click a cell to pick a code (keyboard: P, L, D=LD, S or V=S/V, E or C=E/CI, N=NC, O=OFF, Delete=clear). Use Note… to add a note; a blue corner means the cell has a note (hover to read it).</div>
+      <div class="muted" style="margin-top:6px">Click a cell to pick a code (keyboard: P, L, D=LD, V, S or E=S/E, N=NC, O=OFF, Delete=clear). Use Note… to add a note; a blue corner means the cell has a note (hover to read it).</div>
     </section>
 
     <!-- ROSTER -->
@@ -445,14 +445,14 @@ document.getElementById('themeBtn').onclick=function(){
 /* ================= config ================= */
 var CODES = [
   ['P','Present'],['L','Late (still available)'],['LD','Light duty (available, limited tasks)'],
-  ['S/V','Sick / Vacation'],['E/CI','Emergency / Call-in'],['NC','No call, no show'],['OFF','Off / no shift / resigned']
+  ['V','Vacation / PTO'],['S/E','Sick / Emergency'],['NC','No call, no show'],['OFF','Off / no shift / resigned']
 ];
 /* Older entries saved as separate codes show under the merged ones; nothing in the sheet has to be changed. */
-var CODE_MERGE = {S:'S/V', V:'S/V', E:'E/CI', CI:'E/CI', FE:'E/CI'};
+var CODE_MERGE = {S:'S/E', E:'S/E', CI:'S/E', FE:'S/E', 'E/CI':'S/E', 'S/E/CI':'S/E'};   // call-in counts as emergency
 function normCode(c){ c=String(c||'').trim().toUpperCase(); return CODE_MERGE[c]||c; }
-function attCls(c){ return 'att-'+(c?String(c).replace(/[^A-Z0-9]/gi,''):'none'); }   // "S/V" -> att-SV
-var ABSENT = {'S/V':1,'E/CI':1,NC:1,OFF:1};
-var ABSENT_COUNT = {'S/V':1,'E/CI':1,NC:1};
+function attCls(c){ return 'att-'+(c?String(c).replace(/[^A-Z0-9]/gi,''):'none'); }   // "S/E" -> att-SE
+var ABSENT = {V:1,'S/E':1,NC:1,OFF:1,'S/V':1};
+var ABSENT_COUNT = {V:1,'S/E':1,NC:1,'S/V':1};   // S/V: only from the short-lived earlier version
 var LEVELS = ['', '0','1','2','3','4','T','H'];
 var LEVEL_TXT = {'0':'Not trained','1':'In training – operates only under supervision','2':'Trained – independent, meets quality; output below standard','3':'Qualified – meets quality and output standard','4':'Expert – handles abnormalities, can train others','T':'Trainer – designated approval','H':'Hold – quality issue occurred. Stop operating; retrain and re-verify before release'};
 var WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -1025,7 +1025,7 @@ document.addEventListener('click',function(ev){ if(pickTd && !ev.target.closest(
 document.addEventListener('keydown',function(ev){
   if(!pickTd) return;
   if(ev.key==='Escape') return closePicker();
-  var k=ev.key.toUpperCase(), m={P:'P',L:'L',D:'LD',S:'S/V',V:'S/V',E:'E/CI',C:'E/CI',N:'NC',O:'OFF'};
+  var k=ev.key.toUpperCase(), m={P:'P',L:'L',D:'LD',V:'V',S:'S/E',E:'S/E',N:'NC',O:'OFF'};
   if(ev.key==='Delete'||ev.key==='Backspace') pick('',null); else if(m[k]) pick(m[k],null);
 });
 $('atTable').parentNode.addEventListener('scroll',closePicker);
