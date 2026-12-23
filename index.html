@@ -696,12 +696,13 @@ function renderLineup(){
   data.forEach(function(o){ if(o.emp) assigned[o.emp]=assigned[o.emp]||o; });
 
   // counts
-  var staffed=0, open=0, red=0;
-  data.forEach(function(o){ if(o.st[7]!=='Y'){ if(o.emp) staffed++; else if(o.st[2]) open++; } if(o.sev==='red') red++; });
+  // headcount = every different person on today's line-up, leads, supervisors and managers included; someone on two stations counts once
+  var open=0, red=0, headcount=Object.keys(assigned).length;
+  data.forEach(function(o){ if(o.st[7]!=='Y' && !o.emp && o.st[2]) open++; if(o.sev==='red') red++; });
   var everyone=names.map(function(n){var a=attOn(n,date);return {n:n,a:a,ab:!!ABSENT[a],as:assigned[n]}});
   var na=everyone.filter(function(p){return !p.ab && !p.as}).length, ab=everyone.filter(function(p){return p.ab}).length;
   var T=$('luTiles'); T.innerHTML='';
-  [[staffed,'staffed',''],[open,'open',open?'info':''],[red,red===1?'red flag':'red flags',red?'alarm':''],[na,'not assigned',na?'warn':''],[ab,'absent','']].forEach(function(t){
+  [[headcount,headcount===1?'person':'people',''],[open,'open',open?'info':''],[red,red===1?'red flag':'red flags',red?'alarm':''],[na,'not assigned',na?'warn':''],[ab,'absent','']].forEach(function(t){
     T.appendChild(el('div',{cls:'count '+t[2]},[el('b',{text:String(t[0])}),t[1]]));
   });
 
